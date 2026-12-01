@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kantor AI</title>
+<style>
+:root{--bg:#f3f4fb;--ink:#14163a;--mute:#5d6090;--card:#fff;--line:#d9dbef;--accent:#2b3bd6;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b0d26;--ink:#eceeff;--mute:#9aa0d8;--card:#141745;--line:#262a66;--accent:#7f8dff}}
+:root[data-theme="dark"]{--bg:#0b0d26;--ink:#eceeff;--mute:#9aa0d8;--card:#141745;--line:#262a66;--accent:#7f8dff}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Poppins","Segoe UI",system-ui,sans-serif;line-height:1.45}
+main{max-width:760px;margin:0 auto;padding:18px 14px 28px}
+h1{font-size:1.7rem;line-height:1.1;margin:0 0 4px;font-weight:800;letter-spacing:-.02em}
+h1 span{color:var(--accent)}
+p.sub{margin:0 0 14px;color:var(--mute);font-size:.9rem}
+.scene{background:#1a2290;border-radius:14px;overflow:hidden;border:1px solid var(--line)}
+svg{display:block;width:100%;height:auto}
+.pill{font:600 11px "Poppins",system-ui,sans-serif}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.chip{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:6px 12px;font:600 .8rem inherit;font-family:inherit;display:flex;gap:6px;align-items:center}
+.dot{width:9px;height:9px;border-radius:50%}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:10px}
+.panel h2{font-size:1rem;margin:0 0 8px}
+.row{display:flex;gap:8px}
+input{flex:1;min-width:0;padding:9px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit}
+button{cursor:pointer;border:0;border-radius:8px;background:var(--accent);color:#fff;padding:9px 14px;font:600 .85rem inherit;font-family:inherit}
+button:focus-visible,input:focus-visible,g.ag:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+ul{list-style:none;margin:0;padding:0;max-height:190px;overflow:auto;font-size:.85rem}
+li{padding:6px 0;border-bottom:1px solid var(--line)}
+li small{color:var(--mute);margin-right:6px}
+g.ag{cursor:pointer}
+pre{white-space:pre-wrap;word-break:break-word;font:inherit;font-size:.9rem;margin:0;max-height:340px;overflow:auto}
+</style>
+</head>
+<body>
+<main>
+<h1>Tujuh karyawan, <span>kerja tiap hari</span></h1>
+<p class="sub">Ketuk karyawan untuk tugas langsung, atau kosongkan pilihan agar Bima membagi tugas ke tim.</p>
+<div class="scene"><svg id="s" viewBox="0 0 700 440" role="img" aria-label="Denah kantor isometrik dengan tujuh karyawan AI"></svg></div>
+<div class="bar" id="legend"></div>
+<div class="panel">
+<h2 id="selName">Seluruh tim (lewat Bima)</h2>
+<div class="row"><input id="task" placeholder="Tulis tugas, mis. riset kompetitor" aria-label="Tugas"><button id="go">Beri tugas</button></div>
+</div>
+<div class="panel"><h2 id="resT">Hasil</h2><pre id="res">Belum ada tugas.</pre></div>
+<div class="panel"><h2>Log aktivitas</h2><ul id="log"></ul></div>
+</main>
+<script>
+var ST={work:{t:"Bekerja",c:"#34d27b"},meet:{t:"Rapat",c:"#ffb020"},rest:{t:"Istirahat",c:"#a9b0d8"}};
+var A=[
+{n:"Bima",r:"Koordinator",x:1,y:1,c:"#3aa0ff",s:"rest"},
+{n:"Sari",r:"Riset",x:3,y:0,c:"#ff7a59",s:"work"},
+{n:"Mei Mei",r:"Penulis",x:5,y:1,c:"#b36bff",s:"work"},
+{n:"Raka",r:"Desainer",x:0,y:3,c:"#22c7a9",s:"rest"},
+{n:"Dimas",r:"Analis data",x:2,y:3,c:"#ffd23f",s:"meet"},
+{n:"Tio",r:"Customer service",x:4,y:3,c:"#ff5d8f",s:"work"},
+{n:"Rani",r:"Keuangan",x:6,y:3,c:"#8be15a",s:"rest"}];
+var CX=350,CY=60,W=44,H=22,sel=null,ns="http://www.w3.org/2000/svg";
+function P(x,y,z){return[CX+(x-y)*W,CY+(x+y)*H-(z||0)]}
+function pts(a){return a.map(function(p){return p.join(",")}).join(" ")}
+function poly(a,f){return '<polygon points="'+pts(a)+'" fill="'+f+'"/>'}
+function draw(){
+var h='';
+h+=poly([P(-1,-1),P(8,-1),P(8,5),P(-1,5)],"#e9ecfb");
+for(var i=-1;i<8;i++)for(var j=-1;j<5;j++)if((i+j)%2==0)h+=poly([P(i,j),P(i+1,j),P(i+1,j+1),P(i,j+1)],"#dfe3f7");
+h+=poly([P(-1,-1),P(8,-1),P(8,-1,150),P(-1,-1,150)],"#2330b8");
+h+=poly([P(-1,-1),P(-1,5),P(-1,5,150),P(-1,-1,150)],"#18217f");
+h+=poly([P(1,-1,60),P(2.6,-1,60),P(2.6,-1,120),P(1,-1,120)],"#cdeff7");
+h+=poly([P(4,-1,60),P(5.6,-1,60),P(5.6,-1,120),P(4,-1,120)],"#cdeff7");
+h+='<g transform="translate('+(CX+215)+',46)"><rect width="92" height="32" rx="6" fill="#ffb020"/><text x="46" y="21" text-anchor="middle" class="pill" fill="#2a1a00">STUDIO RONI</text></g>';
+A.slice().sort(function(a,b){return(a.x+a.y)-(b.x+b.y)}).forEach(function(a,k){
+var x=a.x+.2,y=a.y+.2,w=1.3,d=1,z=26;
+h+=poly([P(x,y+d),P(x+w,y+d),P(x+w,y+d,z),P(x,y+d,z)],"#c9a46a");
+h+=poly([P(x+w,y),P(x+w,y+d),P(x+w,y+d,z),P(x+w,y,z)],"#a98450");
+h+=poly([P(x,y,z),P(x+w,y,z),P(x+w,y+d,z),P(x,y+d,z)],"#f0d29b");
+var m=P(x+.55,y+.35,z);
+h+='<rect x="'+(m[0]-9)+'" y="'+(m[1]-20)+'" width="18" height="13" rx="2" fill="#1b1f4d"/><rect x="'+(m[0]-7)+'" y="'+(m[1]-18)+'" width="14" height="9" fill="'+(a.s=="work"?"#6df0b2":"#4b5290")+'"/>';
+var b=P(a.x+.5,a.y+1.55,0);
+var lbl=a.n+" "+ST[a.s].t;
+h+='<g class="ag" tabindex="0" role="button" aria-label="'+a.n+', '+a.r+', '+ST[a.s].t+'" data-n="'+a.n+'">';
+h+='<ellipse cx="'+b[0]+'" cy="'+b[1]+'" rx="16" ry="7" fill="rgba(0,0,0,.18)"/>';
+h+='<rect x="'+(b[0]-10)+'" y="'+(b[1]-38)+'" width="20" height="34" rx="10" fill="'+a.c+'"/>';
+h+='<circle cx="'+b[0]+'" cy="'+(b[1]-46)+'" r="10" fill="#3a2418"/>';
+var tw=a.n.length*7+70;
+h+='<g transform="translate('+(b[0]-tw/2)+','+(b[1]-82)+')"><rect width="'+tw+'" height="20" rx="10" fill="#15184f" stroke="'+(sel==a.n?"#fff":ST[a.s].c)+'" stroke-width="'+(sel==a.n?2.5:1.5)+'"/><text x="10" y="14" class="pill" fill="#fff">'+a.n+'</text><rect x="'+(a.n.length*7+14)+'" y="3" width="'+(tw-a.n.length*7-18)+'" height="14" rx="7" fill="'+ST[a.s].c+'"/><text x="'+(a.n.length*7+14+(tw-a.n.length*7-18)/2)+'" y="13.5" text-anchor="middle" class="pill" fill="#10123a" font-size="9">'+ST[a.s].t+'</text></g></g>';
+});
+h+=poly([P(6.2,-.6),P(7.8,-.6),P(7.8,.6),P(6.2,.6)],"#7b3fd1");
+var s=document.getElementById("s");s.innerHTML=h;
+s.querySelectorAll("g.ag").forEach(function(g){
+g.onclick=function(){pick(g.dataset.n)};
+g.onkeydown=function(e){if(e.key=="Enter"||e.key==" "){e.preventDefault();pick(g.dataset.n)}};
+});
+var cnt={work:0,meet:0,rest:0};A.forEach(function(a){cnt[a.s]++});
+document.getElementById("legend").innerHTML=Object.keys(ST).map(function(k){return '<span class="chip"><span class="dot" style="background:'+ST[k].c+'"></span>'+ST[k].t+': '+cnt[k]+'</span>'}).join("");
+}
+function get(n){return A.filter(function(a){return a.n==n})[0]}
+function pick(n){sel=n;var a=get(n);document.getElementById("selName").textContent=a.n+" · "+a.r+" ("+ST[a.s].t+")";draw();document.getElementById("task").focus()}
+function log(t){var li=document.createElement("li");var d=new Date();li.innerHTML="<small>"+d.toTimeString().slice(0,5)+"</small>"+t;var u=document.getElementById("log");u.insertBefore(li,u.firstChild);if(u.children.length>30)u.removeChild(u.lastChild)}
+var _pick=pick;
+pick=function(n){if(sel==n){sel=null;document.getElementById("selName").textContent="Seluruh tim (lewat Bima)";draw();return}_pick(n)};
+function esc(t){return String(t).replace(/[&<>]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;"}[c]})}
+function api(p,b){return fetch(p,b?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)}:undefined).then(function(r){return r.json()})}
+var res=document.getElementById("res"),resT=document.getElementById("resT");
+document.getElementById("go").onclick=function(){
+var i=document.getElementById("task"),v=i.value.trim();
+if(!v){i.focus();return}
+api(sel?"/api/agent/"+encodeURIComponent(sel):"/api/task",{task:v}).then(function(r){if(r.error){resT.textContent="Info";res.textContent=r.error}else{i.value="";poll()}}).catch(function(){resT.textContent="Info";res.textContent="Server tidak terhubung. Jalankan python server.py."})};
+document.getElementById("task").onkeydown=function(e){if(e.key=="Enter")document.getElementById("go").click()};
+var last="";
+function poll(){api("/api/state").then(function(s){
+var key=JSON.stringify(s.agents);
+s.agents.forEach(function(x){var a=get(x.n);if(a)a.s=x.s});
+if(key!==last){last=key;draw()}
+document.getElementById("log").innerHTML=s.log.map(function(l){return"<li><small>"+l.t+"</small>"+esc(l.m)+"</li>"}).join("");
+if(s.job){resT.textContent="Hasil ("+s.job.status+"): "+s.job.task.slice(0,60);
+res.textContent=s.job.status=="berjalan"?"Sedang dikerjakan...":s.job.result}
+}).catch(function(){})}
+setInterval(poll,1500);draw();poll();
+</script>
+</body>
+</html>
